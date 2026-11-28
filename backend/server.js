@@ -1,14 +1,13 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const { sequelize } = require('./src/config/database');
-const inventarioRoutes = require('./src/routes/inventario');
-const nominaRoutes = require('./src/routes/nomina');  
+const { sequelize } = require('./src/config/database'); 
 require('./src/models/index');
 
 const facturacionRoutes = require('./src/routes/facturacion');
 const inventarioRoutes = require('./src/routes/inventario');
 const errorHandler = require('./src/middlewares/errorHandler');
+const nominaRoutes = require('./src/routes/nomina');  
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,15 +20,18 @@ app.use('/api/inventario', inventarioRoutes);
 app.use('/api/nomina', nominaRoutes); 
 
 app.use(errorHandler);
+const iniciarServidor = async () =>{
 
-sequelize.authenticate()
-  .then(() => sequelize.sync({ alter: false }))
-  .then(() => {
+  try {
+    await sequelize.authenticate();
+    await sequelize.sync({alter: false});
     app.listen(PORT, () => {
-      console.log(`Servidor corriendo en puerto ${PORT}`);
-    });
-  })
-  .catch(err => {
-    console.error('Error de conexión a la base de datos:', err);
-    process.exit(1);
+      console.log('Servidor iniciado en puerto ${PORT}');
   });
+} catch(error) {
+    console.error('Error de conexion con la base de datos:', error);
+    process.exit; 
+  };
+};
+
+iniciarServidor();
