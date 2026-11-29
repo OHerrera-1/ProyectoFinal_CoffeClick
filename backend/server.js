@@ -7,7 +7,9 @@ require('./src/models/index');
 const facturacionRoutes = require('./src/routes/facturacion');
 const inventarioRoutes = require('./src/routes/inventario');
 const errorHandler = require('./src/middlewares/errorHandler');
-const nominaRoutes = require('./src/routes/nomina');  
+const nominaRoutes = require('./src/routes/nomina');
+const comprasRoutes = require('./src/routes/compras');
+const cajaRoutes = require('./src/routes/caja');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -18,6 +20,8 @@ app.use(express.json());
 app.use('/api/facturacion', facturacionRoutes);
 app.use('/api/inventario', inventarioRoutes);
 app.use('/api/nomina', nominaRoutes); 
+app.use('/api/compras', comprasRoutes);
+app.use('/api/caja', cajaRoutes);
 
 app.use(errorHandler);
 const iniciarServidor = async () =>{
