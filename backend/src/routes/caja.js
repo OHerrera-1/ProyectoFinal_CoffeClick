@@ -6,7 +6,7 @@ const {
 } = require('../controllers/cajaController');
 
 router.post('/turnos/abrir', abrirTurno);
-router.get('/turnos/abierto', obtenerTurnoAbierto);   // antes de /turnos/:id
+router.get('/turnos/abierto', obtenerTurnoAbierto);  
 router.get('/turnos', obtenerTurnos);
 router.get('/turnos/:id', obtenerTurno);
 router.post('/turnos/:id/movimientos', registrarMovimiento);

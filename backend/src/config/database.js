@@ -1,8 +1,10 @@
 const { Sequelize } = require('sequelize');
 require('dotenv').config();
 
+const dbName = (process.env.DB_NAME || '').replace(/^["']|["']$/g, '').trim();
+
 const sequelize = new Sequelize(
-  process.env.DB_NAME,
+  dbName,
   process.env.DB_USER,
   process.env.DB_PASSWORD,
   {

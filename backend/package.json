@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "nodemon server.js"
+    "start": "bash scripts/ensure-db.sh && node server.js",
+    "dev": "bash scripts/ensure-db.sh && nodemon server.js",
+    "db:up": "bash scripts/ensure-db.sh",
+    "db:down": "docker compose -f ../docker-compose.yml down",
+    "db:logs": "docker compose -f ../docker-compose.yml logs -f postgres"
   },
   "dependencies": {
     "cors": "^2.8.5",

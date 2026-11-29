@@ -7,7 +7,6 @@ const {
 const IVA_PCT = 13;
 const METODOS_PAGO = ['efectivo', 'transferencia', 'cheque', 'tarjeta'];
 
-// Dinero en centavos enteros para evitar errores de decimales
 const aCentavos = (v) => Math.round(Number(v) * 100);
 const aDolares = (c) => c / 100;
 
@@ -23,12 +22,6 @@ const sumarDias = (fechaStr, dias) => {
 
 const FECHA_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-// POST /api/compras
-// {
-//   proveedor_id, numero_documento, fecha_compra?, condicion: 'contado'|'credito',
-//   dias_credito?, aplica_iva?: true,
-//   items: [{ insumo_id, cantidad, costo_unitario }]   (cantidad y costo en la unidad del insumo, costo SIN IVA)
-// }
 const registrarCompra = async (req, res, next) => {
   const {
     proveedor_id, numero_documento, fecha_compra, condicion,
@@ -96,7 +89,6 @@ const registrarCompra = async (req, res, next) => {
       costo: Number(i.costo_unitario),
     }]));
 
-    // Líneas, subtotal e IVA (crédito fiscal) en centavos
     let subtotalC = 0;
     const lineas = items.map((it) => {
       const cantidad = Number(it.cantidad);
@@ -123,7 +115,6 @@ const registrarCompra = async (req, res, next) => {
       observaciones,
     }, { transaction });
 
-    // Suma al inventario y recalcula el costo por promedio ponderado
     const detalles = [];
     for (const l of lineas) {
       const ref = mapa.get(l.insumo_id);
@@ -151,7 +142,6 @@ const registrarCompra = async (req, res, next) => {
     }
     await DetalleCompra.bulkCreate(detalles, { transaction });
 
-    // Cuenta por pagar: si es contado nace pagada; si es crédito, con saldo y vencimiento
     const dias = condicion === 'credito'
       ? Number.isInteger(Number(dias_credito)) && Number(dias_credito) >= 0 ? Number(dias_credito) : proveedor.dias_credito
       : 0;
@@ -181,7 +171,6 @@ const registrarCompra = async (req, res, next) => {
   }
 };
 
-// GET /api/compras?proveedor_id=&desde=&hasta=&estado=
 const obtenerCompras = async (req, res, next) => {
   try {
     const { proveedor_id, desde, hasta, estado } = req.query;
@@ -225,7 +214,6 @@ const obtenerCompra = async (req, res, next) => {
   }
 };
 
-// PATCH /api/compras/:id/anular  -> revierte el stock que sumó la compra
 const anularCompra = async (req, res, next) => {
   const transaction = await sequelize.transaction();
   try {
@@ -245,7 +233,6 @@ const anularCompra = async (req, res, next) => {
       return res.status(400).json({ error: 'La compra ya está anulada' });
     }
 
-    // Una compra a crédito con abonos no se puede anular
     if (compra.condicion === 'credito' && compra.cuenta && compra.cuenta.pagos.length > 0) {
       await transaction.rollback();
       return res.status(400).json({ error: 'No se puede anular: la cuenta por pagar ya tiene pagos registrados' });
@@ -258,7 +245,6 @@ const anularCompra = async (req, res, next) => {
     });
     const mapa = new Map(insumos.map(i => [i.id, i]));
 
-    // El stock ya consumido en ventas no se puede devolver
     for (const d of compra.detalles) {
       const insumo = mapa.get(d.insumo_id);
       if (Number(insumo.stock_actual) < Number(d.cantidad)) {
@@ -288,9 +274,6 @@ const anularCompra = async (req, res, next) => {
   }
 };
 
-// ---------------- Cuentas por pagar ----------------
-
-// GET /api/compras/cuentas-por-pagar?estado=&proveedor_id=&vencidas=true
 const obtenerCuentasPorPagar = async (req, res, next) => {
   try {
     const { estado, proveedor_id, vencidas } = req.query;
@@ -316,7 +299,6 @@ const obtenerCuentasPorPagar = async (req, res, next) => {
   }
 };
 
-// GET /api/compras/cuentas-por-pagar/resumen
 const resumenCuentasPorPagar = async (req, res, next) => {
   try {
     const cuentas = await CuentaPorPagar.findAll({
@@ -358,7 +340,6 @@ const resumenCuentasPorPagar = async (req, res, next) => {
   }
 };
 
-// POST /api/compras/cuentas-por-pagar/:id/pagos  { monto, metodo, referencia? }
 const registrarPagoProveedor = async (req, res, next) => {
   const { monto, metodo, referencia } = req.body;
 
@@ -412,7 +393,6 @@ const registrarPagoProveedor = async (req, res, next) => {
   }
 };
 
-// GET /api/compras/reporte/costos?desde=&hasta=  -> costos de compra e IVA crédito fiscal
 const reporteCostos = async (req, res, next) => {
   try {
     const { desde, hasta } = req.query;

@@ -119,7 +119,6 @@ const actualizarEmpleado = async (req, res, next) => {
   }
 };
 
-// Baja lógica: sus planillas anteriores se conservan
 const eliminarEmpleado = async (req, res, next) => {
   try {
     const empleado = await Empleado.findByPk(req.params.id);

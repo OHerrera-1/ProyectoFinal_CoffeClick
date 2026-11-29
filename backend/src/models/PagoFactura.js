@@ -1,7 +1,6 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Con esto se puede pagar de diferentes formas.
 const PagoFactura = sequelize.define('PagoFactura', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   factura_id: { type: DataTypes.INTEGER, allowNull: false },

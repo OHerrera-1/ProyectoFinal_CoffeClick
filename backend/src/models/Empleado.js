@@ -2,10 +2,7 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
 const Empleado = sequelize.define('Empleado', {
-    id: { type: DataTypes.INTEGER, 
-    autoIncrement: true, 
-    primaryKey: true },
-
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     nombre: { type: DataTypes.STRING(100), allowNull: false },
     apellido: { type: DataTypes.STRING(100), allowNull: false },
     dui: { type: DataTypes.STRING(10), allowNull: true, unique: true },
@@ -16,11 +13,11 @@ const Empleado = sequelize.define('Empleado', {
     telefono: { type: DataTypes.STRING(20), allowNull: true },
     email: { type: DataTypes.STRING(100), allowNull: true },
     es_activo: { type: DataTypes.BOOLEAN, defaultValue: true },
-}, 
-
-{
+}, {
   tableName: 'empleados',
   timestamps: true,
   createdAt: 'created_at',
   updatedAt: 'updated_at',
 });
+
+module.exports = Empleado; 

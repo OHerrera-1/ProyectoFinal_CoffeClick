@@ -1,7 +1,6 @@
 const ISSS_TASA_PCT = 3;
-const AFP_TASA_PCT_X100 = 725; // 7.25% = 725 / 10000
-
-const ISSS_TOPE_MENSUAL_C = 100000; // $1,000.00
+const AFP_TASA_PCT_X100 = 725;
+const ISSS_TOPE_MENSUAL_C = 100000; 
 const AFP_TOPE_MENSUAL_C = Math.round(
   parseFloat(process.env.AFP_TOPE_MENSUAL || '7045.06') * 100
 );

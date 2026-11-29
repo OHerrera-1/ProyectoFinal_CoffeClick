@@ -7,8 +7,6 @@ const METODOS = ['efectivo', 'tarjeta', 'bitcoin', 'chivo_wallet'];
 const aCentavos = (v) => Math.round(Number(v) * 100);
 const aDolares = (c) => c / 100;
 
-// Calcula lo que deberia haber en caja según lo registrado en el turno.
-// Los pagos de facturas anuladas no cuentan.
 const calcularResumen = async (turno, transaction) => {
   const pagos = await PagoFactura.findAll({
     where: { turno_id: turno.id },
@@ -53,7 +51,6 @@ const calcularResumen = async (turno, transaction) => {
     pagos_de_facturas_anuladas: aDolares(anuladasC),
     ingresos_efectivo: aDolares(ingresosC),
     egresos_efectivo: aDolares(egresosC),
-    // Lo que debe haber por método (en efectivo incluye fondo inicial y movimientos)
     esperado: {
       efectivo: aDolares(efectivoEsperadoC),
       tarjeta: aDolares(ventasC.tarjeta),
@@ -72,7 +69,6 @@ const obtenerTurnoOError = async (id, res, transaction) => {
   return turno;
 };
 
-// POST /api/caja/turnos/abrir  { cajero_id, cajero_nombre?, monto_apertura }
 const abrirTurno = async (req, res, next) => {
   try {
     const { cajero_id, cajero_nombre, monto_apertura } = req.body;
@@ -103,7 +99,6 @@ const abrirTurno = async (req, res, next) => {
   }
 };
 
-// GET /api/caja/turnos/abierto?cajero_id=1
 const obtenerTurnoAbierto = async (req, res, next) => {
   try {
     const { cajero_id } = req.query;
@@ -117,7 +112,6 @@ const obtenerTurnoAbierto = async (req, res, next) => {
   }
 };
 
-// GET /api/caja/turnos?estado=&cajero_id=&desde=&hasta=
 const obtenerTurnos = async (req, res, next) => {
   try {
     const { estado, cajero_id, desde, hasta } = req.query;
@@ -136,7 +130,6 @@ const obtenerTurnos = async (req, res, next) => {
   }
 };
 
-// GET /api/caja/turnos/:id  -> turno + resumen calculado
 const obtenerTurno = async (req, res, next) => {
   try {
     const turno = await obtenerTurnoOError(req.params.id, res);
@@ -153,7 +146,6 @@ const obtenerTurno = async (req, res, next) => {
   }
 };
 
-// POST /api/caja/turnos/:id/movimientos  { tipo: 'ingreso'|'egreso', concepto, monto }
 const registrarMovimiento = async (req, res, next) => {
   try {
     const { tipo, concepto, monto } = req.body;
@@ -187,10 +179,6 @@ const registrarMovimiento = async (req, res, next) => {
   }
 };
 
-// POST /api/caja/pagos
-// { factura_id, turno_id (o cajero_id), pagos: [{ metodo, monto, referencia? }] }
-// La suma de los pagos debe ser igual al total de la factura.
-// (Si el cliente paga con billete mayor, se registra solo lo que cubre la factura; el vuelto no entra.)
 const registrarPagos = async (req, res, next) => {
   const { factura_id, turno_id, cajero_id, pagos } = req.body;
 
@@ -272,8 +260,6 @@ const registrarPagos = async (req, res, next) => {
   }
 };
 
-// POST /api/caja/turnos/:id/cerrar
-// { conteo: { efectivo, tarjeta, bitcoin, chivo_wallet }, observaciones? }
 const cerrarTurno = async (req, res, next) => {
   const { conteo, observaciones } = req.body;
 
@@ -310,7 +296,7 @@ const cerrarTurno = async (req, res, next) => {
       const difC = contadoC[m] - esperadoC;
       cuadre.esperado[m] = aDolares(esperadoC);
       cuadre.contado[m] = aDolares(contadoC[m]);
-      cuadre.diferencia[m] = aDolares(difC); // negativo = faltante, positivo = sobrante
+      cuadre.diferencia[m] = aDolares(difC);
       if (difC !== 0) cuadrado = false;
     }
 

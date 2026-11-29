@@ -5,7 +5,7 @@ const Planilla = sequelize.define('Planilla', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   anio: { type: DataTypes.INTEGER, allowNull: false },
   mes: { type: DataTypes.INTEGER, allowNull: false },
-  quincena: { type: DataTypes.INTEGER, allowNull: false }, // 1 = días 1-15, 2 = 16-fin de mes
+  quincena: { type: DataTypes.INTEGER, allowNull: false }, 
   fecha_inicio: { type: DataTypes.DATEONLY, allowNull: false },
   fecha_fin: { type: DataTypes.DATEONLY, allowNull: false },
   estado: {

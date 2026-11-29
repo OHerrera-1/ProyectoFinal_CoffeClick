@@ -1,7 +1,6 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-// Entradas y salidas de EFECTIVO que no son ventas (retiros, gastos menores, refuerzos).
 const MovimientoCaja = sequelize.define('MovimientoCaja', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   turno_id: { type: DataTypes.INTEGER, allowNull: false },
