@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "start": "bash scripts/ensure-db.sh && node server.js",
-    "dev": "bash scripts/ensure-db.sh && nodemon server.js",
-    "db:up": "bash scripts/ensure-db.sh",
+    "start": "node scripts/start.js",
+    "dev": "node scripts/start.js --dev",
+    "db:up": "node scripts/start.js --only-db",
     "db:down": "docker compose -f ../docker-compose.yml down",
     "db:logs": "docker compose -f ../docker-compose.yml logs -f postgres"
   },
