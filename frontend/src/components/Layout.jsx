@@ -3,10 +3,12 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Coffee,
   LayoutDashboard,
-  Package,
   ShoppingCart,
+  Receipt,
+  Package,
   Truck,
   Wallet,
+  UserCheck,
   Users,
   LogOut,
 } from 'lucide-react';
@@ -49,9 +51,14 @@ export default function Layout() {
               <span>Inicio</span>
             </NavLink>
 
-            <NavLink to="/pos" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/ventas" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <ShoppingCart size={18} />
-              <span>Ventas y POS</span>
+              <span>Ventas (POS)</span>
+            </NavLink>
+
+            <NavLink to="/facturas" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Receipt size={18} />
+              <span>Facturas</span>
             </NavLink>
 
             <NavLink to="/inventario" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
@@ -69,9 +76,14 @@ export default function Layout() {
               <span>Caja y Flujos</span>
             </NavLink>
 
+            <NavLink to="/empleados" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <UserCheck size={18} />
+              <span>Empleados</span>
+            </NavLink>
+
             <NavLink to="/nomina" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Users size={18} />
-              <span>RRHH y Nómina</span>
+              <span>Nómina</span>
             </NavLink>
           </nav>
         </div>
