@@ -58,11 +58,11 @@ export default function Inventario() {
           <thead>
             <tr>
               <th>Insumo</th>
-              <th>Categor\u00eda</th>
+              <th>Categoria</th>
               <th>Stock Actual</th>
-              <th>Stock M\u00ednimo</th>
+              <th>Stock Minimo</th>
               <th>Estado</th>
-              <th>Ajuste R\u00e1pido</th>
+              <th>Ajuste Rapido</th>
             </tr>
           </thead>
           <tbody>
@@ -82,7 +82,7 @@ export default function Inventario() {
                   </td>
                   <td>
                     <span className={`status-pill ${bajoStock ? 'status-low' : 'status-ok'}`}>
-                      {bajoStock ? 'Stock Bajo' : '\u00d3ptimo'}
+                      {bajoStock ? 'Stock Bajo' : 'Optimo'}
                     </span>
                   </td>
                   <td>
