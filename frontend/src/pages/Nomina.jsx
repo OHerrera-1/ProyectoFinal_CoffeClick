@@ -349,7 +349,6 @@ async function generarPlanilla(evento) {
             <th>Período</th>
             <th>Quincena</th>
             <th>Total neto</th>
-            <th>Boleta</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -397,8 +396,8 @@ async function generarPlanilla(evento) {
 </section>
 
             {planillaSeleccionada && (
-  <section className="ventas__panel">
-    <h2>Detalle de planilla</h2>
+ <section className="ventas__panel nomina-detalle">
+  <h2>Detalle de planilla</h2>
 
     <p>
       Período: {planillaSeleccionada.mes}/
@@ -420,6 +419,7 @@ async function generarPlanilla(evento) {
             <th>Renta</th>
             <th>Deducciones</th>
             <th>Neto</th>
+            <th>Boleta</th>
           </tr>
         </thead>
 

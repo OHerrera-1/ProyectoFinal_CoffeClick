@@ -133,3 +133,38 @@
   background: var(--surface-steamed-milk);
   color: var(--coffee-espresso);
 }
+
+.nomina-detalle table {
+  width: 100%;
+  min-width: 760px;
+  margin: 16px 0;
+  border: 1px solid var(--border-latte);
+  border-collapse: collapse;
+}
+
+.nomina-detalle th,
+.nomina-detalle td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-latte);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nomina-detalle th {
+  background: var(--surface-steamed-milk);
+  color: var(--coffee-espresso);
+}
+
+.nomina-detalle th:first-child,
+.nomina-detalle td:first-child {
+  text-align: left;
+}
+
+.nomina-detalle th:last-child,
+.nomina-detalle td:last-child {
+  text-align: center;
+}
+
+.nomina-detalle > p {
+  margin-bottom: 6px;
+}
