@@ -71,8 +71,21 @@ const calcularBoletaQuincenal = (salarioMensual, proporcion = 1) => {
   };
 };
 
+// Aportes que paga el EMPLEADOR (no se descuentan al empleado, pero son costo de la empresa):
+// ISSS patronal 7.5% (mismo tope de $1,000 mensual) y AFP patronal 8.75% (mismo tope que la laboral)
+const ISSS_PATRONAL_PCT_X100 = 750;
+const AFP_PATRONAL_PCT_X100 = 875;
+
+const calcularAportesPatronales = (devengado) => {
+  const devengadoC = aCentavos(devengado);
+  const isssC = Math.round((Math.min(devengadoC, ISSS_TOPE_MENSUAL_C / 2) * ISSS_PATRONAL_PCT_X100) / 10000);
+  const afpC = Math.round((Math.min(devengadoC, Math.round(AFP_TOPE_MENSUAL_C / 2)) * AFP_PATRONAL_PCT_X100) / 10000);
+  return { isss_patronal: aDolares(isssC), afp_patronal: aDolares(afpC), total: aDolares(isssC + afpC) };
+};
+
 module.exports = {
   calcularBoletaQuincenal,
+  calcularAportesPatronales,
   calcularISSS,
   calcularAFP,
   calcularRenta,
