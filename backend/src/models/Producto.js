@@ -37,6 +37,12 @@ const Producto = sequelize.define('Producto', {
     allowNull: true,
     defaultValue: null,
   },
+  // Solo reventa: costo promedio ponderado de compra (los elaborados usan su receta)
+  costo_unitario: {
+    type: DataTypes.DECIMAL(10, 4),
+    allowNull: true,
+    defaultValue: null,
+  },
   es_activo: {
     type: DataTypes.BOOLEAN,
     defaultValue: true,
