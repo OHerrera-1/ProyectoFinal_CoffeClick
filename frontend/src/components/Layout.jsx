@@ -41,7 +41,7 @@ export default function Layout() {
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <LayoutDashboard size={18} />
-              <span>Dashboard</span>
+              <span>Inicio</span>
             </NavLink>
 
             <NavLink
