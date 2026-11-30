@@ -6,10 +6,14 @@ const {
   obtenerFactura,
   anularFactura,
 } = require('../controllers/facturacionController');
+const { autorizar, ROLES } = require('../middlewares/auth');
 
-router.get('/', obtenerFacturas);
-router.get('/:id', obtenerFactura);
-router.post('/', crearFactura);
-router.patch('/:id/anular', anularFactura);
+const { ADMIN, CAJERO, PROPIETARIO, BARISTA } = ROLES;
+
+router.get('/', autorizar(ADMIN, CAJERO, PROPIETARIO, BARISTA), obtenerFacturas);
+router.get('/:id', autorizar(ADMIN, CAJERO, PROPIETARIO), obtenerFactura);
+router.post('/', autorizar(ADMIN, CAJERO), crearFactura);
+// Anular requiere supervisor: el cajero no puede anular sus propias ventas
+router.patch('/:id/anular', autorizar(ADMIN), anularFactura);
 
 module.exports = router;
