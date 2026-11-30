@@ -12,6 +12,10 @@ require('./src/controllers/nominaController');
 require('./src/controllers/comprasController');
 require('./src/controllers/cajaController');
 require('./src/controllers/proveedoresController');
+require('./src/controllers/clientesController');
+require('./src/controllers/authController');
+require('./src/controllers/usuariosController');
+require('./src/controllers/reportesController');
 
 const facturacionRoutes = require('./src/routes/facturacion');
 const inventarioRoutes = require('./src/routes/inventario');
@@ -19,6 +23,11 @@ const errorHandler = require('./src/middlewares/errorHandler');
 const nominaRoutes = require('./src/routes/nomina');
 const comprasRoutes = require('./src/routes/compras');
 const cajaRoutes = require('./src/routes/caja');
+const clientesRoutes = require('./src/routes/clientes');
+const authRoutes = require('./src/routes/auth');
+const usuariosRoutes = require('./src/routes/usuarios');
+const reportesRoutes = require('./src/routes/reportes');
+const { autenticar } = require('./src/middlewares/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,11 +35,26 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
+// Verificación rápida de que la API responde
+app.get('/api/health', (req, res) => res.json({ estado: 'ok' }));
+
+// Rutas públicas
+app.use('/api/auth', authRoutes);
+
+// Todo lo demás requiere sesión iniciada (token JWT)
+app.use('/api', autenticar);
+
 app.use('/api/facturacion', facturacionRoutes);
 app.use('/api/inventario', inventarioRoutes);
 app.use('/api/nomina', nominaRoutes);
 app.use('/api/compras', comprasRoutes);
 app.use('/api/caja', cajaRoutes);
+app.use('/api/clientes', clientesRoutes);
+app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/reportes', reportesRoutes);
+
+// Rutas no existentes -> 404 en JSON (en lugar del HTML por defecto de Express)
+app.use((req, res) => res.status(404).json({ error: `Ruta no encontrada: ${req.method} ${req.originalUrl}` }));
 
 app.use(errorHandler);
 
@@ -66,6 +90,8 @@ const iniciarServidor = async () => {
     console.log(`${c.cyan}${c.bold}└─────────────────────────────────────────────────────┘${c.reset}`);
     console.log('');
 
+    if (!process.env.JWT_SECRET) throw new Error('Falta JWT_SECRET en el archivo .env (ver .env.example)');
+
     process.stdout.write(`${c.gray}  🔌 Conectando a PostgreSQL...${c.reset}`);
     await sequelize.authenticate();
     console.log(`\r${c.green}  ✅ PostgreSQL conectado${c.reset}                    `);
@@ -96,6 +122,10 @@ const iniciarServidor = async () => {
       console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/nomina${c.reset}`);
       console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/compras${c.reset}`);
       console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/caja${c.reset}`);
+      console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/clientes${c.reset}`);
+      console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/reportes${c.reset}      ${c.gray}(propietario / administrador)${c.reset}`);
+      console.log(`  ${c.yellow}GET${c.reset}    ${c.cyan}/api/usuarios${c.reset}      ${c.gray}(administrador)${c.reset}`);
+      console.log(`  ${c.yellow}POST${c.reset}   ${c.cyan}/api/auth/login${c.reset}    ${c.gray}(pública; las demás requieren token)${c.reset}`);
       console.log(`${c.gray}  ─────────────────────────────────────────────────────${c.reset}`);
       console.log('');
       console.log(`  ${c.gray}Presiona ${c.bold}Ctrl + C${c.reset}${c.gray} para detener el servidor${c.reset}`);
