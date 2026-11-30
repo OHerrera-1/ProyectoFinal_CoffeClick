@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "nodemon server.js"
+    "start": "node scripts/start.js",
+    "dev": "node scripts/start.js --dev",
+    "db:up": "node scripts/start.js --only-db",
+    "db:down": "docker compose -f ../docker-compose.yml down",
+    "db:logs": "docker compose -f ../docker-compose.yml logs -f postgres"
   },
   "dependencies": {
     "cors": "^2.8.5",

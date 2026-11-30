@@ -1,0 +1,452 @@
+const { Op } = require('sequelize');
+const { sequelize } = require('../config/database');
+const {
+  Proveedor, Insumo, Compra, DetalleCompra, CuentaPorPagar, PagoProveedor,
+} = require('../models');
+
+const IVA_PCT = 13;
+const METODOS_PAGO = ['efectivo', 'transferencia', 'cheque', 'tarjeta'];
+
+const aCentavos = (v) => Math.round(Number(v) * 100);
+const aDolares = (c) => c / 100;
+
+const hoy = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const sumarDias = (fechaStr, dias) => {
+  const [y, m, d] = fechaStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10);
+};
+
+const FECHA_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const registrarCompra = async (req, res, next) => {
+  const {
+    proveedor_id, numero_documento, fecha_compra, condicion,
+    dias_credito, aplica_iva, items, observaciones,
+  } = req.body;
+
+  if (!proveedor_id || !numero_documento || !condicion) {
+    return res.status(400).json({ error: 'proveedor_id, numero_documento y condicion son requeridos' });
+  }
+  if (!['contado', 'credito'].includes(condicion)) {
+    return res.status(400).json({ error: 'condicion debe ser contado o credito' });
+  }
+  if (fecha_compra && !FECHA_REGEX.test(fecha_compra)) {
+    return res.status(400).json({ error: 'fecha_compra debe tener el formato AAAA-MM-DD' });
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Se requiere al menos un insumo' });
+  }
+  for (const it of items) {
+    const cantidad = Number(it.cantidad);
+    const costo = Number(it.costo_unitario);
+    if (!Number.isInteger(Number(it.insumo_id)) || Number(it.insumo_id) <= 0) {
+      return res.status(400).json({ error: 'Cada item requiere un insumo_id válido' });
+    }
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
+      return res.status(400).json({ error: 'La cantidad de cada insumo debe ser mayor a 0' });
+    }
+    if (!Number.isFinite(costo) || costo < 0) {
+      return res.status(400).json({ error: 'El costo_unitario no puede ser negativo' });
+    }
+  }
+
+  const transaction = await sequelize.transaction();
+  try {
+    const proveedor = await Proveedor.findByPk(proveedor_id, { transaction });
+    if (!proveedor || !proveedor.es_activo) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Proveedor no encontrado o inactivo' });
+    }
+
+    const duplicada = await Compra.findOne({
+      where: { proveedor_id, numero_documento, estado: 'registrada' },
+      transaction,
+    });
+    if (duplicada) {
+      await transaction.rollback();
+      return res.status(409).json({
+        error: `Ya se registró el documento ${numero_documento} de este proveedor (compra ${duplicada.id})`,
+      });
+    }
+
+    const ids = [...new Set(items.map(i => Number(i.insumo_id)))];
+    const insumos = await Insumo.findAll({
+      where: { id: ids, es_activo: true },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (insumos.length !== ids.length) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Uno o más insumos no existen o están inactivos' });
+    }
+    const mapa = new Map(insumos.map(i => [i.id, {
+      insumo: i,
+      stock: Number(i.stock_actual),
+      costo: Number(i.costo_unitario),
+    }]));
+
+    let subtotalC = 0;
+    const lineas = items.map((it) => {
+      const cantidad = Number(it.cantidad);
+      const costo = Number(it.costo_unitario);
+      const subtotalLineaC = Math.round(cantidad * costo * 100);
+      subtotalC += subtotalLineaC;
+      return { insumo_id: Number(it.insumo_id), cantidad, costo, subtotalLineaC };
+    });
+
+    const llevaIva = aplica_iva !== false;
+    const ivaC = llevaIva ? Math.round((subtotalC * IVA_PCT) / 100) : 0;
+    const totalC = subtotalC + ivaC;
+
+    const fecha = fecha_compra || hoy();
+    const compra = await Compra.create({
+      proveedor_id,
+      numero_documento,
+      fecha_compra: fecha,
+      condicion,
+      aplica_iva: llevaIva,
+      subtotal: aDolares(subtotalC),
+      iva_monto: aDolares(ivaC),
+      total: aDolares(totalC),
+      observaciones,
+    }, { transaction });
+
+    const detalles = [];
+    for (const l of lineas) {
+      const ref = mapa.get(l.insumo_id);
+      const nuevoStock = ref.stock + l.cantidad;
+      const nuevoCosto = ref.stock <= 0
+        ? l.costo
+        : (ref.stock * ref.costo + l.cantidad * l.costo) / nuevoStock;
+
+      await ref.insumo.update({
+        stock_actual: Number(nuevoStock.toFixed(3)),
+        costo_unitario: Number(nuevoCosto.toFixed(4)),
+      }, { transaction });
+
+      ref.stock = nuevoStock;
+      ref.costo = nuevoCosto;
+
+      detalles.push({
+        compra_id: compra.id,
+        insumo_id: l.insumo_id,
+        nombre_insumo: ref.insumo.nombre,
+        cantidad: l.cantidad,
+        costo_unitario: l.costo,
+        subtotal_linea: aDolares(l.subtotalLineaC),
+      });
+    }
+    await DetalleCompra.bulkCreate(detalles, { transaction });
+
+    const dias = condicion === 'credito'
+      ? Number.isInteger(Number(dias_credito)) && Number(dias_credito) >= 0 ? Number(dias_credito) : proveedor.dias_credito
+      : 0;
+    const cuenta = await CuentaPorPagar.create({
+      compra_id: compra.id,
+      proveedor_id,
+      monto_total: aDolares(totalC),
+      saldo: condicion === 'contado' ? 0 : aDolares(totalC),
+      fecha_emision: fecha,
+      fecha_vencimiento: sumarDias(fecha, dias),
+      estado: condicion === 'contado' ? 'pagada' : 'pendiente',
+    }, { transaction });
+
+    await transaction.commit();
+
+    const completa = await Compra.findByPk(compra.id, {
+      include: [
+        { model: DetalleCompra, as: 'detalles' },
+        { model: Proveedor, as: 'proveedor' },
+        { model: CuentaPorPagar, as: 'cuenta' },
+      ],
+    });
+    return res.status(201).json(completa);
+  } catch (error) {
+    await transaction.rollback();
+    next(error);
+  }
+};
+
+const obtenerCompras = async (req, res, next) => {
+  try {
+    const { proveedor_id, desde, hasta, estado } = req.query;
+    const where = {};
+    if (proveedor_id) where.proveedor_id = proveedor_id;
+    if (estado) where.estado = estado;
+    if (desde || hasta) {
+      where.fecha_compra = {};
+      if (desde) where.fecha_compra[Op.gte] = desde;
+      if (hasta) where.fecha_compra[Op.lte] = hasta;
+    }
+
+    const compras = await Compra.findAll({
+      where,
+      include: [{ model: Proveedor, as: 'proveedor', attributes: ['id', 'nombre'] }],
+      order: [['fecha_compra', 'DESC'], ['id', 'DESC']],
+    });
+    return res.json(compras);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const obtenerCompra = async (req, res, next) => {
+  try {
+    const compra = await Compra.findByPk(req.params.id, {
+      include: [
+        { model: DetalleCompra, as: 'detalles' },
+        { model: Proveedor, as: 'proveedor' },
+        {
+          model: CuentaPorPagar,
+          as: 'cuenta',
+          include: [{ model: PagoProveedor, as: 'pagos' }],
+        },
+      ],
+    });
+    if (!compra) return res.status(404).json({ error: 'Compra no encontrada' });
+    return res.json(compra);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const anularCompra = async (req, res, next) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const compra = await Compra.findByPk(req.params.id, {
+      include: [
+        { model: DetalleCompra, as: 'detalles' },
+        { model: CuentaPorPagar, as: 'cuenta', include: [{ model: PagoProveedor, as: 'pagos' }] },
+      ],
+      transaction,
+    });
+    if (!compra) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Compra no encontrada' });
+    }
+    if (compra.estado === 'anulada') {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'La compra ya está anulada' });
+    }
+
+    if (compra.condicion === 'credito' && compra.cuenta && compra.cuenta.pagos.length > 0) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'No se puede anular: la cuenta por pagar ya tiene pagos registrados' });
+    }
+
+    const insumos = await Insumo.findAll({
+      where: { id: compra.detalles.map(d => d.insumo_id) },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    const mapa = new Map(insumos.map(i => [i.id, i]));
+
+    for (const d of compra.detalles) {
+      const insumo = mapa.get(d.insumo_id);
+      if (Number(insumo.stock_actual) < Number(d.cantidad)) {
+        await transaction.rollback();
+        return res.status(400).json({
+          error: `No se puede anular: del insumo "${insumo.nombre}" ya se consumió parte de lo comprado`,
+        });
+      }
+    }
+    for (const d of compra.detalles) {
+      const insumo = mapa.get(d.insumo_id);
+      await insumo.update({
+        stock_actual: Number((Number(insumo.stock_actual) - Number(d.cantidad)).toFixed(3)),
+      }, { transaction });
+    }
+
+    await compra.update({ estado: 'anulada' }, { transaction });
+    if (compra.cuenta) {
+      await compra.cuenta.update({ estado: 'anulada', saldo: 0 }, { transaction });
+    }
+
+    await transaction.commit();
+    return res.json({ mensaje: 'Compra anulada y stock revertido', compra_id: compra.id });
+  } catch (error) {
+    await transaction.rollback();
+    next(error);
+  }
+};
+
+const obtenerCuentasPorPagar = async (req, res, next) => {
+  try {
+    const { estado, proveedor_id, vencidas } = req.query;
+    const where = {};
+    if (estado) where.estado = estado;
+    if (proveedor_id) where.proveedor_id = proveedor_id;
+    if (vencidas === 'true') {
+      where.fecha_vencimiento = { [Op.lt]: hoy() };
+      where.estado = ['pendiente', 'parcial'];
+    }
+
+    const cuentas = await CuentaPorPagar.findAll({
+      where,
+      include: [
+        { model: Proveedor, as: 'proveedor', attributes: ['id', 'nombre'] },
+        { model: Compra, as: 'compra', attributes: ['id', 'numero_documento', 'fecha_compra'] },
+      ],
+      order: [['fecha_vencimiento', 'ASC']],
+    });
+    return res.json(cuentas);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resumenCuentasPorPagar = async (req, res, next) => {
+  try {
+    const cuentas = await CuentaPorPagar.findAll({
+      where: { estado: ['pendiente', 'parcial'] },
+      include: [{ model: Proveedor, as: 'proveedor', attributes: ['id', 'nombre'] }],
+    });
+
+    const fechaHoy = hoy();
+    let pendienteC = 0;
+    let vencidoC = 0;
+    const porProveedor = new Map();
+
+    for (const c of cuentas) {
+      const saldoC = aCentavos(c.saldo);
+      pendienteC += saldoC;
+      const vencida = c.fecha_vencimiento < fechaHoy;
+      if (vencida) vencidoC += saldoC;
+
+      const p = porProveedor.get(c.proveedor_id) || {
+        proveedor_id: c.proveedor_id, proveedor: c.proveedor.nombre, saldoC: 0, vencidoC: 0,
+      };
+      p.saldoC += saldoC;
+      if (vencida) p.vencidoC += saldoC;
+      porProveedor.set(c.proveedor_id, p);
+    }
+
+    return res.json({
+      total_pendiente: aDolares(pendienteC),
+      total_vencido: aDolares(vencidoC),
+      por_proveedor: Array.from(porProveedor.values()).map(p => ({
+        proveedor_id: p.proveedor_id,
+        proveedor: p.proveedor,
+        saldo: aDolares(p.saldoC),
+        vencido: aDolares(p.vencidoC),
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const registrarPagoProveedor = async (req, res, next) => {
+  const { monto, metodo, referencia } = req.body;
+
+  if (!METODOS_PAGO.includes(metodo)) {
+    return res.status(400).json({ error: `metodo debe ser uno de: ${METODOS_PAGO.join(', ')}` });
+  }
+  const montoC = aCentavos(monto);
+  if (!Number.isFinite(montoC) || montoC <= 0) {
+    return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
+  }
+
+  const transaction = await sequelize.transaction();
+  try {
+    const cuenta = await CuentaPorPagar.findByPk(req.params.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!cuenta) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Cuenta por pagar no encontrada' });
+    }
+    if (!['pendiente', 'parcial'].includes(cuenta.estado)) {
+      await transaction.rollback();
+      return res.status(400).json({ error: `La cuenta está "${cuenta.estado}" y no admite pagos` });
+    }
+
+    const saldoC = aCentavos(cuenta.saldo);
+    if (montoC > saldoC) {
+      await transaction.rollback();
+      return res.status(400).json({ error: `El monto excede el saldo pendiente ($${aDolares(saldoC).toFixed(2)})` });
+    }
+
+    const pago = await PagoProveedor.create({
+      cuenta_id: cuenta.id,
+      monto: aDolares(montoC),
+      metodo,
+      referencia,
+    }, { transaction });
+
+    const nuevoSaldoC = saldoC - montoC;
+    await cuenta.update({
+      saldo: aDolares(nuevoSaldoC),
+      estado: nuevoSaldoC === 0 ? 'pagada' : 'parcial',
+    }, { transaction });
+
+    await transaction.commit();
+    return res.status(201).json({ pago, cuenta });
+  } catch (error) {
+    await transaction.rollback();
+    next(error);
+  }
+};
+
+const reporteCostos = async (req, res, next) => {
+  try {
+    const { desde, hasta } = req.query;
+    const where = { estado: 'registrada' };
+    if (desde || hasta) {
+      where.fecha_compra = {};
+      if (desde) where.fecha_compra[Op.gte] = desde;
+      if (hasta) where.fecha_compra[Op.lte] = hasta;
+    }
+
+    const compras = await Compra.findAll({
+      where,
+      include: [{ model: Proveedor, as: 'proveedor', attributes: ['id', 'nombre'] }],
+    });
+
+    let subtotalC = 0;
+    let ivaC = 0;
+    let totalC = 0;
+    const porProveedor = new Map();
+
+    for (const c of compras) {
+      subtotalC += aCentavos(c.subtotal);
+      ivaC += aCentavos(c.iva_monto);
+      totalC += aCentavos(c.total);
+
+      const p = porProveedor.get(c.proveedor_id) || { proveedor: c.proveedor.nombre, cantidad: 0, totalC: 0 };
+      p.cantidad += 1;
+      p.totalC += aCentavos(c.total);
+      porProveedor.set(c.proveedor_id, p);
+    }
+
+    return res.json({
+      desde: desde || null,
+      hasta: hasta || null,
+      cantidad_compras: compras.length,
+      costo_sin_iva: aDolares(subtotalC),
+      iva_credito_fiscal: aDolares(ivaC),
+      total_compras: aDolares(totalC),
+      por_proveedor: Array.from(porProveedor.values()).map(p => ({
+        proveedor: p.proveedor, compras: p.cantidad, total: aDolares(p.totalC),
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  registrarCompra,
+  obtenerCompras,
+  obtenerCompra,
+  anularCompra,
+  obtenerCuentasPorPagar,
+  resumenCuentasPorPagar,
+  registrarPagoProveedor,
+  reporteCostos,
+};
