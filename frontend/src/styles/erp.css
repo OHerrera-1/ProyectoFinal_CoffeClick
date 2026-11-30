@@ -1,0 +1,175 @@
+/* Ajustes de Bootstrap/Reactstrap a la paleta CoffeClick */
+:root {
+  --bs-primary: #C88A4B;
+  --bs-primary-rgb: 200, 138, 75;
+  --bs-success: #3B6E52;
+  --bs-success-rgb: 59, 110, 82;
+  --bs-body-font-family: var(--font-sans);
+  --bs-body-color: #231712;
+  --bs-border-color: #E5DDD0;
+  --bs-border-radius: 8px;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--accent-caramel-gold);
+  --bs-btn-border-color: var(--accent-caramel-gold);
+  --bs-btn-color: var(--coffee-espresso);
+  --bs-btn-hover-bg: var(--accent-caramel-hover);
+  --bs-btn-hover-border-color: var(--accent-caramel-hover);
+  --bs-btn-hover-color: var(--coffee-espresso);
+  --bs-btn-active-bg: var(--accent-caramel-hover);
+  --bs-btn-active-border-color: var(--accent-caramel-hover);
+  --bs-btn-disabled-bg: var(--accent-caramel-gold);
+  --bs-btn-disabled-border-color: var(--accent-caramel-gold);
+  --bs-btn-disabled-color: var(--coffee-espresso);
+  font-weight: 600;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--coffee-mocha);
+  --bs-btn-border-color: var(--accent-caramel-gold);
+  --bs-btn-hover-bg: var(--accent-caramel-gold);
+  --bs-btn-hover-border-color: var(--accent-caramel-gold);
+  --bs-btn-hover-color: var(--coffee-espresso);
+  --bs-btn-active-bg: var(--accent-caramel-hover);
+  --bs-btn-active-border-color: var(--accent-caramel-hover);
+  --bs-btn-active-color: var(--coffee-espresso);
+  --bs-btn-disabled-color: var(--coffee-mocha);
+  --bs-btn-disabled-border-color: var(--border-latte);
+}
+
+.btn-success {
+  --bs-btn-bg: var(--accent-botanical-green);
+  --bs-btn-border-color: var(--accent-botanical-green);
+  --bs-btn-hover-bg: #2F5A43;
+  --bs-btn-hover-border-color: #2F5A43;
+}
+
+/* Tarjetas de módulo */
+.erp-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-latte);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.erp-card .card-body {
+  padding: 1.5rem;
+}
+
+.erp-card .card-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.erp-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.erp-header h1 {
+  font-size: 1.75rem;
+}
+
+.erp-header p {
+  color: var(--coffee-mocha);
+  margin-top: 0.25rem;
+}
+
+.erp-stat {
+  padding: 1.1rem 1.25rem;
+  background: var(--surface-steamed-milk);
+  border: 1px solid var(--border-latte);
+  border-radius: var(--radius-md);
+  height: 100%;
+}
+
+.erp-stat .label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--coffee-mocha);
+  font-weight: 600;
+}
+
+.erp-stat .value {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin-top: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-table {
+  margin-bottom: 0;
+  font-size: 0.92rem;
+}
+
+.erp-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--coffee-mocha);
+  background: var(--surface-steamed-milk) !important;
+  white-space: nowrap;
+}
+
+.erp-table td {
+  vertical-align: middle;
+}
+
+.erp-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.erp-tabs .nav-link {
+  color: var(--coffee-mocha);
+  cursor: pointer;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-weight: 600;
+}
+
+.erp-tabs .nav-link:hover {
+  background: transparent;
+  color: var(--coffee-espresso);
+}
+
+.erp-tabs .nav-link.active {
+  color: var(--coffee-espresso);
+  background: var(--surface-card);
+  font-weight: 700;
+}
+
+.erp-tabs {
+  border-bottom-color: var(--border-latte);
+  margin-bottom: 1.25rem;
+}
+
+.text-mocha {
+  color: var(--coffee-mocha);
+}
+
+.diferencia-neg {
+  color: var(--status-danger-text);
+  font-weight: 700;
+}
+
+.diferencia-pos {
+  color: var(--status-warning-text);
+  font-weight: 700;
+}
+
+.form-label {
+  font-weight: 600;
+  color: var(--coffee-mocha);
+  font-size: 0.88rem;
+  margin-bottom: 0.3rem;
+}
