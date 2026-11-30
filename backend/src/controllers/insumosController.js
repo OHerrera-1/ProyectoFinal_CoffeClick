@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { Insumo } = require('../models');
+const { Insumo, Producto, AjusteInventario } = require('../models');
+const { aplicarAjusteStock } = require('../utils/ajusteStock');
 
 const obtenerInsumos = async (req, res, next) => {
   try {
@@ -78,36 +79,17 @@ const eliminarInsumo = async (req, res, next) => {
   }
 };
 
+// PATCH /api/inventario/insumos/:id/ajustar-stock  { tipo, cantidad, motivo }
 const ajustarStock = async (req, res, next) => {
   try {
-    const { cantidad, tipo } = req.body;
-
-    if (!cantidad || !tipo || !['entrada', 'salida', 'ajuste'].includes(tipo)) {
-      return res.status(400).json({ error: 'cantidad y tipo (entrada|salida|ajuste) son requeridos' });
-    }
-
     const insumo = await Insumo.findByPk(req.params.id);
     if (!insumo) return res.status(404).json({ error: 'Insumo no encontrado' });
-
-    let nuevoStock;
-    if (tipo === 'entrada') {
-      nuevoStock = parseFloat(insumo.stock_actual) + parseFloat(cantidad);
-    } else if (tipo === 'salida') {
-      nuevoStock = parseFloat(insumo.stock_actual) - parseFloat(cantidad);
-      if (nuevoStock < 0) {
-        return res.status(400).json({ error: 'El ajuste resultaría en stock negativo' });
-      }
-    } else {
-      nuevoStock = parseFloat(cantidad);
-    }
-
-    await insumo.update({ stock_actual: nuevoStock });
-    return res.json(insumo);
+    const { status, cuerpo } = await aplicarAjusteStock(req, insumo, { esInsumo: true });
+    return res.status(status).json(cuerpo);
   } catch (error) {
     next(error);
   }
 };
-
 const obtenerAlertas = async (req, res, next) => {
   try {
     const insumos = await Insumo.findAll({
@@ -118,13 +100,40 @@ const obtenerAlertas = async (req, res, next) => {
       order: [['stock_actual', 'ASC']],
     });
 
-    return res.json({ total: insumos.length, insumos });
+    const productos = await Producto.findAll({
+      where: {
+        es_activo: true,
+        tipo: 'reventa',
+        stock_actual: { [Op.lte]: Producto.sequelize.col('stock_minimo') },
+      },
+      order: [['stock_actual', 'ASC']],
+    });
+
+    return res.json({ total: insumos.length + productos.length, insumos, productos });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/inventario/ajustes?desde=&hasta=  -> historial de mermas y conteos
+const obtenerAjustes = async (req, res, next) => {
+  try {
+    const { desde, hasta } = req.query;
+    const where = {};
+    if (desde || hasta) {
+      where.fecha = {};
+      if (desde) where.fecha[Op.gte] = new Date(`${desde}T00:00:00`);
+      if (hasta) where.fecha[Op.lte] = new Date(`${hasta}T23:59:59`);
+    }
+    const ajustes = await AjusteInventario.findAll({ where, order: [['fecha', 'DESC']], limit: 300 });
+    return res.json(ajustes);
   } catch (error) {
     next(error);
   }
 };
 
 module.exports = {
+  obtenerAjustes,
   obtenerInsumos,
   obtenerInsumo,
   crearInsumo,

@@ -16,20 +16,26 @@ const {
   marcarPagada,
   anularPlanilla,
 } = require('../controllers/nominaController');
+const { autorizar, ROLES } = require('../middlewares/auth');
 
-router.get('/empleados', obtenerEmpleados);
-router.get('/empleados/:id', obtenerEmpleado);
-router.post('/empleados', crearEmpleado);
-router.put('/empleados/:id', actualizarEmpleado);
-router.delete('/empleados/:id', eliminarEmpleado);
+const { ADMIN, CAJERO, PROPIETARIO } = ROLES;
+const lectura = autorizar(ADMIN, PROPIETARIO);
+const soloAdmin = autorizar(ADMIN);
 
-router.post('/calcular', simularBoleta);
+// El cajero necesita la lista de empleados para abrir su turno
+router.get('/empleados', autorizar(ADMIN, PROPIETARIO, CAJERO), obtenerEmpleados);
+router.get('/empleados/:id', lectura, obtenerEmpleado);
+router.post('/empleados', soloAdmin, crearEmpleado);
+router.put('/empleados/:id', soloAdmin, actualizarEmpleado);
+router.delete('/empleados/:id', soloAdmin, eliminarEmpleado);
 
-router.get('/planillas', obtenerPlanillas);
-router.get('/planillas/:id', obtenerPlanilla);
-router.get('/planillas/:id/boleta/:empleado_id', obtenerBoleta);
-router.post('/planillas', generarPlanilla);
-router.patch('/planillas/:id/pagar', marcarPagada);
-router.patch('/planillas/:id/anular', anularPlanilla);
+router.post('/calcular', lectura, simularBoleta);
+
+router.get('/planillas', lectura, obtenerPlanillas);
+router.get('/planillas/:id', lectura, obtenerPlanilla);
+router.get('/planillas/:id/boleta/:empleado_id', lectura, obtenerBoleta);
+router.post('/planillas', soloAdmin, generarPlanilla);
+router.patch('/planillas/:id/pagar', soloAdmin, marcarPagada);
+router.patch('/planillas/:id/anular', soloAdmin, anularPlanilla);
 
 module.exports = router;

@@ -31,6 +31,12 @@ const DetalleFactura = sequelize.define('DetalleFactura', {
     type: DataTypes.DECIMAL(10, 2),
     allowNull: false,
   },
+  // Costo unitario (receta o costo de reventa) congelado al vender: base del costo de ventas
+  costo_unitario: {
+    type: DataTypes.DECIMAL(10, 4),
+    allowNull: false,
+    defaultValue: 0,
+  },
 }, {
   tableName: 'detalle_facturas',
   timestamps: false,

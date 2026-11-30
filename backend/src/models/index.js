@@ -15,6 +15,9 @@ const Compra = require('./Compra');
 const DetalleCompra = require('./DetalleCompra');
 const CuentaPorPagar = require('./CuentaPorPagar');
 const PagoProveedor = require('./PagoProveedor');
+const Usuario = require('./Usuario');
+const Bitacora = require('./Bitacora');
+const AjusteInventario = require('./AjusteInventario');
 
 Factura.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
 Cliente.hasMany(Factura, { foreignKey: 'cliente_id', as: 'facturas' });
@@ -64,6 +67,13 @@ CuentaPorPagar.belongsTo(Proveedor, { foreignKey: 'proveedor_id', as: 'proveedor
 CuentaPorPagar.hasMany(PagoProveedor, { foreignKey: 'cuenta_id', as: 'pagos' });
 PagoProveedor.belongsTo(CuentaPorPagar, { foreignKey: 'cuenta_id', as: 'cuenta' });
 
+// Compras de productos de reventa
+DetalleCompra.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' });
+
+// Usuarios del sistema ligados a un empleado
+Usuario.belongsTo(Empleado, { foreignKey: 'empleado_id', as: 'empleado' });
+Empleado.hasOne(Usuario, { foreignKey: 'empleado_id', as: 'usuario' });
+
 module.exports = {
   Cliente,
   Producto,
@@ -82,4 +92,7 @@ module.exports = {
   DetalleCompra,
   CuentaPorPagar,
   PagoProveedor,
+  Usuario,
+  Bitacora,
+  AjusteInventario,
 };

@@ -1,6 +1,8 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+// Carga backend/.env para que el contenedor de Docker use las mismas credenciales que el servidor
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const isWindows = process.platform === 'win32';
 const isDev = process.argv.includes('--dev');

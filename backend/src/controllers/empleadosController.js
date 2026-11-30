@@ -1,7 +1,7 @@
 const { Empleado } = require('../models');
+const { validarDUI } = require('../utils/validaciones');
 
 const CARGOS = ['barista', 'cajero', 'gerente'];
-const DUI_REGEX = /^\d{8}-\d$/;
 
 const validarSalario = (salario) => {
   const n = Number(salario);
@@ -53,8 +53,9 @@ const crearEmpleado = async (req, res, next) => {
     if (!validarSalario(salario_mensual)) {
       return res.status(400).json({ error: 'salario_mensual debe ser un número mayor a 0' });
     }
-    if (dui && !DUI_REGEX.test(dui)) {
-      return res.status(400).json({ error: 'El DUI debe tener el formato 00000000-0' });
+    // Valida formato y dígito verificador del DUI
+    if (dui && !validarDUI(dui).valido) {
+      return res.status(400).json({ error: validarDUI(dui).error });
     }
 
     const empleado = await Empleado.create({
@@ -94,8 +95,9 @@ const actualizarEmpleado = async (req, res, next) => {
     if (salario_mensual !== undefined && !validarSalario(salario_mensual)) {
       return res.status(400).json({ error: 'salario_mensual debe ser un número mayor a 0' });
     }
-    if (dui && !DUI_REGEX.test(dui)) {
-      return res.status(400).json({ error: 'El DUI debe tener el formato 00000000-0' });
+    // Valida formato y dígito verificador del DUI
+    if (dui && !validarDUI(dui).valido) {
+      return res.status(400).json({ error: validarDUI(dui).error });
     }
 
     await empleado.update({
@@ -119,6 +121,7 @@ const actualizarEmpleado = async (req, res, next) => {
   }
 };
 
+// Baja lógica: sus planillas anteriores se conservan
 const eliminarEmpleado = async (req, res, next) => {
   try {
     const empleado = await Empleado.findByPk(req.params.id);
