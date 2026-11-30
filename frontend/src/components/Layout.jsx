@@ -1,6 +1,15 @@
 import React from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Coffee, LayoutDashboard, Package, LogOut } from 'lucide-react';
+import {
+  Coffee,
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Truck,
+  Wallet,
+  Users,
+  LogOut,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import '../styles/layout.css';
 import '../styles/login.css';
@@ -35,21 +44,34 @@ export default function Layout() {
           </div>
 
           <nav className="nav-list">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
+            <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <LayoutDashboard size={18} />
               <span>Inicio</span>
             </NavLink>
 
-            <NavLink
-              to="/inventario"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
+            <NavLink to="/pos" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <ShoppingCart size={18} />
+              <span>Ventas y POS</span>
+            </NavLink>
+
+            <NavLink to="/inventario" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Package size={18} />
               <span>Inventario</span>
+            </NavLink>
+
+            <NavLink to="/compras" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Truck size={18} />
+              <span>Compras</span>
+            </NavLink>
+
+            <NavLink to="/caja" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Wallet size={18} />
+              <span>Caja y Flujos</span>
+            </NavLink>
+
+            <NavLink to="/nomina" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Users size={18} />
+              <span>RRHH y Nómina</span>
             </NavLink>
           </nav>
         </div>
