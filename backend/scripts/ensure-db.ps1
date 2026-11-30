@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $CONTAINER_NAME = "CoffeClick"
 $VOLUME_NAME = "coffeclick_pgdata"
 $DB_IMAGE = "postgres:16-alpine"
-$DB_PORT = "5432"
+$DB_PORT = "5433"
 $DB_USER = "postgres"
 $DB_PASSWORD = "postgres"
 $DB_NAME = "coffeclick"
@@ -34,7 +34,7 @@ if ([string]::IsNullOrEmpty($existing)) {
       -e POSTGRES_USER=$DB_USER `
       -e POSTGRES_PASSWORD=$DB_PASSWORD `
       -e POSTGRES_DB=$DB_NAME `
-      -p "5432:5432" `
+      -p "5433:5432" `
       -v "coffeclick_pgdata:/var/lib/postgresql/data" `
       --health-cmd="pg_isready -U $DB_USER -d $DB_NAME" `
       --health-interval=3s `
