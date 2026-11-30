@@ -1,5 +1,7 @@
 const { sequelize } = require('../config/database');
 const { Producto, Receta, Insumo } = require('../models');
+const { aplicarAjusteStock } = require('../utils/ajusteStock');
+const { registrarBitacora } = require('../utils/bitacora');
 
 const obtenerProductos = async (req, res, next) => {
   try {
@@ -34,10 +36,13 @@ const obtenerProducto = async (req, res, next) => {
 
 const crearProducto = async (req, res, next) => {
   try {
-    const { nombre, descripcion, tipo, categoria, precio_venta, stock_actual, stock_minimo } = req.body;
+    const {
+      nombre, descripcion, tipo, categoria, precio_venta: precioVenta,
+      stock_actual: stockActual, stock_minimo: stockMinimo, costo_unitario: costoUnitario,
+    } = req.body;
 
-    if (!nombre || !tipo || !precio_venta) {
-      return res.status(400).json({ error: 'nombre, tipo y precio_venta son requeridos' });
+    if (!nombre || !tipo || !(Number(precioVenta) > 0)) {
+      return res.status(400).json({ error: 'nombre, tipo y un precio_venta mayor a 0 son requeridos' });
     }
 
     if (!['elaborado', 'reventa'].includes(tipo)) {
@@ -49,9 +54,11 @@ const crearProducto = async (req, res, next) => {
       descripcion,
       tipo,
       categoria,
-      precio_venta,
-      stock_actual: tipo === 'reventa' ? (stock_actual ?? 0) : null,
-      stock_minimo: tipo === 'reventa' ? (stock_minimo ?? 0) : null,
+      precio_venta: precioVenta,
+      stock_actual: tipo === 'reventa' ? (stockActual ?? 0) : null,
+      stock_minimo: tipo === 'reventa' ? (stockMinimo ?? 0) : null,
+      // El costo de reventa se actualiza solo con cada compra (promedio ponderado)
+      costo_unitario: tipo === 'reventa' ? (costoUnitario ?? 0) : null,
     });
 
     return res.status(201).json(producto);
@@ -65,16 +72,28 @@ const actualizarProducto = async (req, res, next) => {
     const producto = await Producto.findByPk(req.params.id);
     if (!producto) return res.status(404).json({ error: 'Producto no encontrado' });
 
-    const { nombre, descripcion, categoria, precio_venta, stock_minimo, es_activo } = req.body;
+    const { nombre, descripcion, categoria, precio_venta: precioVenta, stock_minimo: stockMinimo, es_activo: esActivo } = req.body;
+    if (precioVenta !== undefined && !(Number(precioVenta) > 0)) {
+      return res.status(400).json({ error: 'precio_venta debe ser mayor a 0' });
+    }
+    const precioAnterior = Number(producto.precio_venta);
 
     await producto.update({
       nombre: nombre ?? producto.nombre,
       descripcion: descripcion ?? producto.descripcion,
       categoria: categoria ?? producto.categoria,
-      precio_venta: precio_venta ?? producto.precio_venta,
-      stock_minimo: stock_minimo ?? producto.stock_minimo,
-      es_activo: es_activo ?? producto.es_activo,
+      precio_venta: precioVenta ?? producto.precio_venta,
+      stock_minimo: stockMinimo ?? producto.stock_minimo,
+      es_activo: esActivo ?? producto.es_activo,
     });
+
+    // Los cambios de precio quedan auditados
+    if (precioVenta !== undefined && Number(precioVenta) !== precioAnterior) {
+      await registrarBitacora(req, 'precio_modificado', {
+        entidad: 'producto', entidad_id: producto.id,
+        detalle: { producto: producto.nombre, anterior: precioAnterior, nuevo: Number(precioVenta) },
+      });
+    }
 
     return res.json(producto);
   } catch (error) {
@@ -201,33 +220,16 @@ const eliminarIngrediente = async (req, res, next) => {
   }
 };
 
+// PATCH /api/inventario/productos/:id/ajustar-stock  { tipo, cantidad, motivo }
 const ajustarStockReventa = async (req, res, next) => {
   try {
-    const { cantidad, tipo } = req.body;
-    if (!cantidad || !tipo || !['entrada', 'salida', 'ajuste'].includes(tipo)) {
-      return res.status(400).json({ error: 'cantidad y tipo (entrada|salida|ajuste) son requeridos' });
-    }
-
     const producto = await Producto.findByPk(req.params.id);
     if (!producto) return res.status(404).json({ error: 'Producto no encontrado' });
     if (producto.tipo !== 'reventa') {
       return res.status(400).json({ error: 'Solo se puede ajustar stock de productos de reventa' });
     }
-
-    let nuevoStock;
-    if (tipo === 'entrada') {
-      nuevoStock = parseFloat(producto.stock_actual ?? 0) + parseFloat(cantidad);
-    } else if (tipo === 'salida') {
-      nuevoStock = parseFloat(producto.stock_actual ?? 0) - parseFloat(cantidad);
-      if (nuevoStock < 0) {
-        return res.status(400).json({ error: 'El ajuste resultaría en stock negativo' });
-      }
-    } else {
-      nuevoStock = parseFloat(cantidad);
-    }
-
-    await producto.update({ stock_actual: nuevoStock });
-    return res.json(producto);
+    const { status, cuerpo } = await aplicarAjusteStock(req, producto, { esInsumo: false });
+    return res.status(status).json(cuerpo);
   } catch (error) {
     next(error);
   }
