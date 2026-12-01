@@ -198,12 +198,3 @@ La venta valida el stock de toda la orden, descuenta los insumos de cada receta,
 
 Ver [docs/estimacion-costos.md](docs/estimacion-costos.md): ~630 horas de esfuerzo; precio recomendado de **$11,000 + IVA** en el escenario de una empresa de software local.
 
-## Equipo
-
-| Integrante | Rol | Módulos |
-|---|---|---|
-| _(completar)_ | | |
-
-## Uso de herramientas de IA
-
-_(Según las indicaciones del proyecto, declarar aquí y en la bibliografía del documento IEEE qué herramientas de IA se usaron y en qué partes.)_
