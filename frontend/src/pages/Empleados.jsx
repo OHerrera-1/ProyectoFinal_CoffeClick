@@ -381,7 +381,7 @@ setFormulario({
   <p>No hay empleados registrados.</p>
 ) : (
   <div style={{ overflowX: 'auto' }}>
-    <table>
+    <table className="tabla-empleados">
       <thead>
         <tr>
           <th>Nombre</th>
