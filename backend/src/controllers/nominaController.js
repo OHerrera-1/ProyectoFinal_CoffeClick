@@ -2,7 +2,7 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { Planilla, DetallePlanilla, Empleado } = require('../models');
 const { calcularBoletaQuincenal, aCentavos, aDolares } = require('../utils/nominaCalculator');
-
+const { registrarBitacora } = require('../utils/bitacora');
 const MS_DIA = 24 * 60 * 60 * 1000;
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -137,12 +137,16 @@ const generarPlanilla = async (req, res, next) => {
     await transaction.commit();
 
     const completa = await Planilla.findByPk(planilla.id, {
-      include: [{ model: DetallePlanilla, as: 'detalles' }],
-    });
-    return res.status(201).json(completa);
-  } catch (error) {
-    await transaction.rollback();
-    next(error);
+        include: [{ model: DetallePlanilla, as: 'detalles' }],
+        order: [[{ model: DetallePlanilla, as: 'detalles' }, 'id', 'ASC']],
+        transaction,
+      });
+        
+    await transaction.commit();
+      return res.status(201).json(completa);
+    } catch (error) {
+      if (!transaction.finished) await transaction.rollback();
+      return next(error);
   }
 };
 
@@ -166,9 +170,10 @@ const obtenerPlanillas = async (req, res, next) => {
 
 const obtenerPlanilla = async (req, res, next) => {
   try {
-    const planilla = await Planilla.findByPk(req.params.id, {
-      include: [{ model: DetallePlanilla, as: 'detalles' }],
-    });
+   const planilla = await Planilla.findByPk(req.params.id, {
+  include: [{ model: DetallePlanilla, as: 'detalles' }],
+  order: [[{ model: DetallePlanilla, as: 'detalles' }, 'id', 'ASC']],
+});
     if (!planilla) return res.status(404).json({ error: 'Planilla no encontrada' });
     return res.json(planilla);
   } catch (error) {
@@ -205,29 +210,77 @@ const obtenerBoleta = async (req, res, next) => {
   }
 };
 
+
 const cambiarEstado = (estadoNuevo, mensaje) => async (req, res, next) => {
   try {
-    const planilla = await Planilla.findByPk(req.params.id);
+    const planilla = await sequelize.transaction(async (transaction) => {
+      const actual = await Planilla.findByPk(req.params.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (!actual || actual.estado !== 'generada') return actual;
+
+      const cambios = { estado: estadoNuevo };
+      if (estadoNuevo === 'pagada') cambios.fecha_pago = new Date();
+
+      return actual.update(cambios, { transaction });
+    });
+
     if (!planilla) return res.status(404).json({ error: 'Planilla no encontrada' });
 
-    if (planilla.estado !== 'generada') {
+    if (planilla.estado !== estadoNuevo) {
       return res.status(400).json({
         error: `Solo se puede cambiar una planilla en estado "generada" (actual: "${planilla.estado}")`,
       });
     }
 
-    planilla.estado = estadoNuevo;
-    if (estadoNuevo === 'pagada') planilla.fecha_pago = new Date();
-    await planilla.save();
-
     return res.json({ mensaje, planilla });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
 const marcarPagada = cambiarEstado('pagada', 'Planilla marcada como pagada');
 const anularPlanilla = cambiarEstado('anulada', 'Planilla anulada exitosamente');
+
+const eliminarPlanilla = async (req, res, next) => {
+  try {
+    const eliminada = await sequelize.transaction(async (transaction) => {
+      const planilla = await Planilla.findByPk(req.params.id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (!planilla) return false;
+
+      await DetallePlanilla.destroy({
+        where: { planilla_id: planilla.id },
+        transaction,
+      });
+      await planilla.destroy({ transaction });
+
+      await registrarBitacora(req, 'planilla_eliminada', {
+        entidad: 'planilla',
+        entidad_id: planilla.id,
+        detalle: {
+          anio: planilla.anio,
+          mes: planilla.mes,
+          quincena: planilla.quincena,
+          estado: planilla.estado,
+        },
+        transaction,
+      });
+
+      return true;
+    });
+
+    if (!eliminada) return res.status(404).json({ error: 'Planilla no encontrada' });
+    return res.status(204).end();
+  } catch (error) {
+    return next(error);
+  }
+};
 
 module.exports = {
   simularBoleta,
@@ -237,4 +290,5 @@ module.exports = {
   obtenerBoleta,
   marcarPagada,
   anularPlanilla,
+  eliminarPlanilla,
 };

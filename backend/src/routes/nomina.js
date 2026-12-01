@@ -15,6 +15,7 @@ const {
   obtenerBoleta,
   marcarPagada,
   anularPlanilla,
+  eliminarPlanilla,
 } = require('../controllers/nominaController');
 const { autorizar, ROLES } = require('../middlewares/auth');
 
@@ -37,5 +38,6 @@ router.get('/planillas/:id/boleta/:empleado_id', lectura, obtenerBoleta);
 router.post('/planillas', soloAdmin, generarPlanilla);
 router.patch('/planillas/:id/pagar', soloAdmin, marcarPagada);
 router.patch('/planillas/:id/anular', soloAdmin, anularPlanilla);
+router.delete('/planillas/:id', soloAdmin, eliminarPlanilla);
 
 module.exports = router;

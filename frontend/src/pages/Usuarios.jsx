@@ -22,22 +22,33 @@ export default function Usuarios() {
   const [formulario, setFormulario] = useState(USUARIO_VACIO);
   const [errorForm, setErrorForm] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   const cambiar = (campo) => (e) => setFormulario({ ...formulario, [campo]: e.target.value });
-
+  
   const crear = async (evento) => {
-    evento.preventDefault();
-    setErrorForm('');
-    setMensaje('');
-    try {
-      await api.post('/usuarios', { ...formulario, empleado_id: formulario.empleado_id ? Number(formulario.empleado_id) : null });
-      setMensaje(`Usuario ${formulario.email} creado.`);
-      setFormulario(USUARIO_VACIO);
-      recargar();
-    } catch (err) {
-      setErrorForm(err.message);
-    }
-  };
+  evento.preventDefault();
+  if (guardando) return;
+
+  setGuardando(true);
+  setErrorForm('');
+  setMensaje('');
+
+  try {
+    const usuario = await api.post('/usuarios', {
+      ...formulario,
+      empleado_id: formulario.empleado_id ? Number(formulario.empleado_id) : null,
+    });
+
+    setMensaje(`Usuario ${usuario.email} guardado.`);
+    setFormulario(USUARIO_VACIO);
+    await recargar();
+  } catch (err) {
+    setErrorForm(err.message);
+  } finally {
+    setGuardando(false);
+  }
+};
 
   const cambiarEstado = async (u) => {
     try {
@@ -74,39 +85,81 @@ export default function Usuarios() {
             <CardBody>
               <CardTitle tag="h2">Nuevo usuario</CardTitle>
               {errorForm && <Alert fade={false} color="danger">{errorForm}</Alert>}
-              {mensaje && <Alert fade={false} color="success">{mensaje}</Alert>}
-              <Form onSubmit={crear}>
-                <Row className="g-3">
-                  <Col md={12}>
-                    <Label className="form-label" for="u-nombre">Nombre</Label>
-                    <Input id="u-nombre" required value={formulario.nombre} onChange={cambiar('nombre')} />
-                  </Col>
-                  <Col md={12}>
-                    <Label className="form-label" for="u-email">Correo</Label>
-                    <Input id="u-email" type="email" required value={formulario.email} onChange={cambiar('email')} />
-                  </Col>
-                  <Col md={12}>
-                    <Label className="form-label" for="u-pass">Contraseña inicial</Label>
-                    <Input id="u-pass" type="password" required minLength={8} autoComplete="new-password" value={formulario.password} onChange={cambiar('password')} />
-                    <div className="small text-mocha mt-1">Mínimo 8 caracteres, con letras y números.</div>
-                  </Col>
-                  <Col md={12}>
-                    <Label className="form-label" for="u-rol">Rol</Label>
-                    <Input id="u-rol" type="select" value={formulario.rol} onChange={cambiar('rol')}>
-                      {Object.entries(ROLES).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
-                    </Input>
-                    <div className="small text-mocha mt-1">{DESCRIPCION_ROL[formulario.rol]}</div>
-                  </Col>
-                  <Col md={12}>
-                    <Label className="form-label" for="u-emp">Empleado vinculado {formulario.rol === 'cajero' && '(requerido)'}</Label>
-                    <Input id="u-emp" type="select" value={formulario.empleado_id} onChange={cambiar('empleado_id')}>
-                      <option value="">Ninguno</option>
-                      {empleados.map((e) => <option key={e.id} value={e.id}>{e.nombre} {e.apellido} ({e.cargo})</option>)}
-                    </Input>
-                  </Col>
-                </Row>
-                <Button color="primary" className="mt-3">Crear usuario</Button>
-              </Form>
+              {mensaje && <Alert fade={false} color="success">{mensaje}</Alert>} 
+            <Form onSubmit={crear}>
+  <fieldset disabled={guardando}>
+    <Row className="g-3">
+      <Col md={12}>
+        <Label className="form-label" for="u-nombre">Nombre</Label>
+        <Input
+          id="u-nombre"
+          required
+          maxLength={150}
+          value={formulario.nombre}
+          onChange={cambiar('nombre')}
+        />
+      </Col>
+
+      <Col md={12}>
+        <Label className="form-label" for="u-email">Correo</Label>
+        <Input
+          id="u-email"
+          type="email"
+          required
+          maxLength={120}
+          value={formulario.email}
+          onChange={cambiar('email')}
+        />
+      </Col>
+
+      <Col md={12}>
+        <Label className="form-label" for="u-pass">Contraseña inicial</Label>
+        <Input
+          id="u-pass"
+          type="password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={formulario.password}
+          onChange={cambiar('password')}
+        />
+        <div className="small text-mocha mt-1">Mínimo 8 caracteres, con letras y números.</div>
+      </Col>
+
+      <Col md={12}>
+        <Label className="form-label" for="u-rol">Rol</Label>
+        <Input id="u-rol" type="select" value={formulario.rol} onChange={cambiar('rol')}>
+          {Object.entries(ROLES).map(([valor, etiqueta]) => (
+            <option key={valor} value={valor}>{etiqueta}</option>
+          ))}
+        </Input>
+        <div className="small text-mocha mt-1">{DESCRIPCION_ROL[formulario.rol]}</div>
+      </Col>
+
+      <Col md={12}>
+        <Label className="form-label" for="u-emp">
+          Empleado vinculado {formulario.rol === 'cajero' && '(requerido)'}
+        </Label>
+        <Input
+          id="u-emp"
+          type="select"
+          required={formulario.rol === 'cajero'}
+          value={formulario.empleado_id}
+          onChange={cambiar('empleado_id')}
+        >
+          <option value="">Ninguno</option>
+          {empleados.map((e) => (
+            <option key={e.id} value={e.id}>{e.nombre} {e.apellido} ({e.cargo})</option>
+          ))}
+        </Input>
+      </Col>
+    </Row>
+
+    <Button type="submit" color="primary" className="mt-3">
+      {guardando ? 'Guardando...' : 'Crear usuario'}
+    </Button>
+  </fieldset>
+</Form>
             </CardBody>
           </Card>
         </Col>

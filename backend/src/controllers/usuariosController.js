@@ -1,10 +1,10 @@
 const { Usuario, Empleado, Bitacora } = require('../models');
 const { hashPassword, validarPassword } = require('../utils/password');
 const { registrarBitacora } = require('../utils/bitacora');
-const { Op } = require('sequelize');
-
-const ROLES = ['administrador', 'cajero', 'barista', 'propietario'];
+const { Op, UniqueConstraintError } = require('sequelize');
+const { ROLES } = require('../middlewares/auth');
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ROLES_USUARIO = Object.values(ROLES);
 
 // GET /api/usuarios
 const obtenerUsuarios = async (req, res, next) => {
@@ -22,38 +22,71 @@ const obtenerUsuarios = async (req, res, next) => {
 // POST /api/usuarios  { nombre, email, password, rol, empleado_id? }
 const crearUsuario = async (req, res, next) => {
   try {
-    const { nombre, password, rol, empleado_id: empleadoId } = req.body;
-    const email = String(req.body.email || '').trim().toLowerCase();
+    const {
+      nombre: nombreOriginal,
+      email: emailOriginal,
+      password,
+      rol,
+      empleado_id: empleadoId,
+    } = req.body ?? {};
 
-    if (!nombre || !EMAIL_REGEX.test(email)) return res.status(400).json({ error: 'Nombre y un correo válido son requeridos' });
-    if (!ROLES.includes(rol)) return res.status(400).json({ error: `rol debe ser uno de: ${ROLES.join(', ')}` });
-    if (!validarPassword(password)) {
-      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres, con letras y números' });
+    const nombre = typeof nombreOriginal === 'string' ? nombreOriginal.trim() : '';
+    const email = typeof emailOriginal === 'string' ? emailOriginal.trim().toLowerCase() : '';
+
+    if (!nombre || nombre.length > 150 || email.length > 120 || !EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        error: 'Ingrese un nombre de hasta 150 caracteres y un correo válido de hasta 120 caracteres',
+      });
     }
-    if (rol === 'cajero' && !empleadoId) {
+
+    if (!ROLES_USUARIO.includes(rol)) {
+      return res.status(400).json({
+        error: `El rol debe ser uno de: ${ROLES_USUARIO.join(', ')}`,
+      });
+    }
+
+    if (!validarPassword(password)) {
+      return res.status(400).json({
+        error: 'La contraseña debe tener al menos 8 caracteres, con letras y números',
+      });
+    }
+
+    if (rol === ROLES.CAJERO && !empleadoId) {
       return res.status(400).json({ error: 'Un usuario cajero debe estar ligado a un empleado' });
     }
+
     if (empleadoId && !(await Empleado.findByPk(empleadoId))) {
       return res.status(400).json({ error: 'El empleado no existe' });
     }
-    if (await Usuario.findOne({ where: { email } })) {
-      return res.status(409).json({ error: 'Ya existe un usuario con ese correo' });
-    }
 
     const usuario = await Usuario.create({
-      nombre, email, rol, empleado_id: empleadoId || null, password_hash: await hashPassword(password),
+      nombre,
+      email,
+      rol,
+      empleado_id: empleadoId || null,
+      password_hash: await hashPassword(password),
     });
-    await registrarBitacora(req, 'usuario_creado', { entidad: 'usuario', entidad_id: usuario.id, detalle: { email, rol } });
+
+    await registrarBitacora(req, 'usuario_creado', {
+      entidad: 'usuario',
+      entidad_id: usuario.id,
+      detalle: { email, rol },
+    });
 
     const { password_hash: _omitido, ...publico } = usuario.toJSON();
     return res.status(201).json(publico);
   } catch (error) {
-    next(error);
+    if (error instanceof UniqueConstraintError && Object.hasOwn(error.fields ?? {}, 'email')) {
+      return res.status(409).json({ error: 'Ya existe un usuario con ese correo' });
+    }
+
+    return next(error);
   }
 };
 
 // PATCH /api/usuarios/:id  { rol?, es_activo?, password? }
 const actualizarUsuario = async (req, res, next) => {
+
   try {
     const usuario = await Usuario.findByPk(req.params.id);
     if (!usuario) return res.status(404).json({ error: 'Usuario no encontrado' });
@@ -62,7 +95,7 @@ const actualizarUsuario = async (req, res, next) => {
     if (usuario.id === req.usuario.id && (esActivo === false || (rol && rol !== usuario.rol))) {
       return res.status(400).json({ error: 'No puede desactivarse ni cambiarse el rol a sí mismo' });
     }
-    if (rol !== undefined && !ROLES.includes(rol)) return res.status(400).json({ error: 'rol inválido' });
+    if (rol !== undefined && !ROLES_USUARIO.includes(rol)) {return res.status(400).json({ error: 'rol inválido' });}
     if (password !== undefined && !validarPassword(password)) {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres, con letras y números' });
     }

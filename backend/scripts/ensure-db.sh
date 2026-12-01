@@ -4,7 +4,7 @@ set -e
 CONTAINER_NAME="CoffeClick"
 VOLUME_NAME="coffeclick_pgdata"
 DB_IMAGE="postgres:16-alpine"
-DB_PORT="5433"
+DB_PORT="5432"
 DB_USER="postgres"
 DB_PASSWORD="postgres"
 DB_NAME="coffeclick"
